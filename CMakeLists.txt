@@ -37,6 +37,7 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/App/Src/Application.c
+    ${CMAKE_SOURCE_DIR}/App/Src/Camera_HL.c
     ${CMAKE_SOURCE_DIR}/App/Src/HAL.c
     ${CMAKE_SOURCE_DIR}/App/Src/Instructions.c
     ${CMAKE_SOURCE_DIR}/App/Src/Motor.c
@@ -47,6 +48,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/App/Inc
     ${CMAKE_SOURCE_DIR}/App/Inc/Motor
+    ${CMAKE_SOURCE_DIR}/App/Inc/Camera
 )
 
 # Add project symbols (macros)
@@ -62,4 +64,5 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
     stm32cubemx
 
     # Add user defined libraries
+
 )

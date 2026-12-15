@@ -1,4 +1,5 @@
 #include "Motor.h"
+#include "main.h"
 #include "tim.h"
 
 #include "FSM.h"
@@ -24,7 +25,7 @@ static Motor *motor_queue[MAX_MOTORS_IN_PARALLEL];
 bool action_pending = false;
 
 // Returns the pinout configuration that corresponds to a motor
-static Pinout Motor_getSleepPinout(MotorSide side);
+static Pinout Motor_getEnablePinout(MotorSide side);
 
 // Readies a motor for rotation
 static int Motor_ready(Motor *motor, MotorPWMConfig pwm_config);
@@ -36,13 +37,53 @@ static void Motor_deactivate(MotorPWMChannel ch);
 // Change this as you expand the program
 void (*Motor_callback)(MotorPWMChannel) = Motor_deactivate;
 
+void Motor_position(Motor *driver, FSM state)
+{
+    MotorPWMConfig pwm_config = { TOP_ACTUATOR_INIT_NUM_TURNS * DEGREES_FULL_ROTATION, TOP_ACTUATOR_INIT_NUM_TURNS * 1000 };
+
+    switch (state)
+    {
+        case FSM_INIT:
+            // Blocking implmentation for testing
+            // Will eventually port the code
+            //for (int _ = 0; _ < MOTOR_INIT_NUM_TURNS; ++_)
+            //{
+                Motor_rotate(driver, pwm_config);
+            //}
+            break;
+        case FSM_COMPLETE:
+            break;
+        default:
+            // Handle edge cases
+    }
+}
+
 void Motor_init(Motor *motor, const MotorConfig *config)
 {
     motor->config = *config;
-    motor->sleep_pinout = Motor_getSleepPinout(config->side);
+    motor->enable_pinout = Motor_getEnablePinout(config->side);
 }
 
-void Motor_initPins(Motor motors[])
+void Motor_initPin(Motor *motor)
+{
+    if (motor == NULL)
+    {
+        return;
+    }
+
+    LL_GPIO_InitTypeDef GPIO_InitStruct = { 0 };
+
+    GPIO_InitStruct.Mode = LL_GPIO_MODE_OUTPUT;
+    GPIO_InitStruct.OutputType = LL_GPIO_OUTPUT_PUSHPULL;
+    GPIO_InitStruct.Speed = LL_GPIO_SPEED_FREQ_LOW;
+    GPIO_InitStruct.Pull = LL_GPIO_PULL_DOWN;
+
+    GPIO_InitStruct.Pin = motor->enable_pinout.pin_mask;
+    LL_GPIO_Init(motor->enable_pinout.port, &GPIO_InitStruct);
+    Motor_disable(motor);
+}
+
+void Motor_initFacePins(Motor motors[])
 {
     if (motors == NULL)
     {
@@ -58,8 +99,9 @@ void Motor_initPins(Motor motors[])
 
     for (int i = 0; i < MOTOR_NUM_SIDES; ++i)
     {
-        GPIO_InitStruct.Pin = motors[i].sleep_pinout.pin_mask;
-        LL_GPIO_Init(motors[i].sleep_pinout.port, &GPIO_InitStruct);
+        GPIO_InitStruct.Pin = motors[i].enable_pinout.pin_mask;
+        LL_GPIO_Init(motors[i].enable_pinout.port, &GPIO_InitStruct);
+        Motor_disable(&motors[i]);
     }
 
     GPIO_InitStruct.Pin = MOTOR_PWM1_DIR_PIN;
@@ -122,7 +164,9 @@ int Motor_ready(Motor *motor, MotorPWMConfig pwm_config)
 
     motor_queue[channel] = motor;
     Motor_setDirection(motor, motor->config.dir);
-    Motor_awake(motor);
+
+    // Waking up the motor ticks the spin
+    Motor_enable(motor);
 
     return load_value;
 }
@@ -135,7 +179,7 @@ void Motor_setCallback(FSM state)
 void Motor_deactivate(MotorPWMChannel ch)
 {
     // Not addressasble, so it must be wrapped here
-    Motor_sleep(motor_queue[ch]);
+    Motor_disable(motor_queue[ch]);
     
     // Send "complete" indication to interface
 }
@@ -172,33 +216,41 @@ MotorDir Motor_symbolToDir(char symbol)
     }
 }
 
-Pinout Motor_getSleepPinout(MotorSide side)
+Pinout Motor_getEnablePinout(MotorSide side)
 {   
     switch (side)
     {
         case MOTOR_SIDE_RED:
             return (Pinout){
-                RED_SLEEP_PINOUT
+                RED_ENABLE_PINOUT
             };
         case MOTOR_SIDE_ORANGE:
             return (Pinout){
-                ORANGE_SLEEP_PINOUT
+                ORANGE_ENABLE_PINOUT
             };
         case MOTOR_SIDE_YELLOW:
             return (Pinout){
-                YELLOW_SLEEP_PINOUT
+                YELLOW_ENABLE_PINOUT
             };
         case MOTOR_SIDE_GREEN:
             return (Pinout){
-                GREEN_SLEEP_PINOUT
+                GREEN_ENABLE_PINOUT
             };
         case MOTOR_SIDE_BLUE:
             return (Pinout){
-                BLUE_SLEEP_PINOUT
+                BLUE_ENABLE_PINOUT
             };
         case MOTOR_SIDE_WHITE:
             return (Pinout){
-                WHITE_SLEEP_PINOUT
+                WHITE_ENABLE_PINOUT
+            };
+        case MOTOR_SIDE_ACTUATOR_TOP:
+            return (Pinout){
+                MOTOR_ACTUATOR_TOP_ENABLE_PINOUT
+            };
+        case MOTOR_SIDE_ACTUATOR_BOTTOM:
+            return (Pinout){
+                MOTOR_ACTUATOR_BOTTOM_ENABLE_PINOUT
             };
         default:
             return (Pinout){};

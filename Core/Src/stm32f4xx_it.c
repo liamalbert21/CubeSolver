@@ -27,6 +27,7 @@
 #include "Symbols.h"
 #include "RingBuffer.h"
 #include "stm32f446xx.h"
+#include "usart.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -187,11 +188,8 @@ void TIM3_IRQHandler(void)
   if (rollover_count++ == pwm1_target_step_count)
   {
     LL_TIM_DisableCounter(TIM3);
-
-    // Eventually, I will replace this with a generic callback function that
-    // is set according to the occassion. Right now, this suffices because
-    // I've only worked out the motor logic...
     Motor_callback(MOTOR_CHANNEL_PWM1);
+    while (!USART2_transmit(MOTOR_COMPLETE));
     rollover_count = 0;
   }
 }
@@ -210,6 +208,7 @@ void TIM4_IRQHandler(void)
   {
     LL_TIM_DisableCounter(TIM4);
     Motor_callback(MOTOR_CHANNEL_PWM2);
+    while (!USART2_transmit(MOTOR_COMPLETE));
     rollover_count = 0;
   }
 }
